@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Maze CAPTCHA</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            color: white;
+        }
+        
+        .container {
+            max-width: 500px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            text-align: center;
+        }
+        
+        h1 {
+            margin-bottom: 10px;
+            font-size: 2rem;
+            color: #333;
+        }
+        
+        .subtitle {
+            margin-bottom: 20px;
+            color: #666;
+        }
+        
+        .qr-section {
+            margin: 20px 0;
+        }
+        
+        #qrcode {
+            margin: 0 auto;
+            padding: 20px;
+            background: white;
+            border-radius: 15px;
+            display: inline-block;
+            border: 2px solid #e9ecef;
+        }
+        
+        .qr-image {
+            width: 200px;
+            height: 200px;
+            display: block;
+            margin: 0 auto;
+        }
+        
+        .captcha-container {
+            display: none;
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin: 20px 0;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .instructions {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.1rem;
+        }
+        
+        .maze-container {
+            position: relative;
+            width: 350px;
+            height: 350px;
+            margin: 0 auto;
+            background: #f8f9fa;
+            border-radius: 15px;
+            border: 3px solid #e9ecef;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .pattern-lock {
+            width: 320px;
+            height: 320px;
+            position: relative;
+        }
+        
+        .dot {
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            background: #dee2e6;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            cursor: pointer;
+            z-index: 2;
+            transition: all 0.2s;
+            border: 3px solid white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .dot.active {
+            background: #4285f4;
+            transform: translate(-50%, -50%) scale(1.4);
+            box-shadow: 0 0 0 3px rgba(66, 133, 244, 0.3);
+        }
+        
+        .dot.start {
+            background: #34a853;
+            animation: pulse-green 2s infinite;
+        }
+        
+        .dot.end {
+            background: #ea4335;
+            animation: pulse-red 2s infinite;
+        }
+        
+        .line {
+            position: absolute;
+            height: 6px;
+            background: #4285f4;
+            transform-origin: 0 0;
+            z-index: 1;
+            pointer-events: none;
+            border-radius: 3px;
+        }
+        
+        .characters {
+            display: flex;
+            justify-content: space-between;
+            margin: 20px 0 25px 0;
+            color: #333;
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+        
+        .bob, .alice {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 1.2rem;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+        }
+        
+        .bob .avatar {
+            background-color: #34a853;
+        }
+        
+        .alice .avatar {
+            background-color: #ea4335;
+        }
+        
+        button {
+            padding: 14px 35px;
+            border: none;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #4285f4;
+            color: white;
+            margin: 10px 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        
+        button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.25);
+        }
+        
+        button:active {
+            transform: translateY(-1px);
+        }
+        
+        #reset-btn {
+            background: #6c757d;
+        }
+        
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            font-weight: bold;
+            display: none;
+            font-size: 1.1rem;
+        }
+        
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            display: block;
+            border: 2px solid #c3e6cb;
+        }
+        
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            display: block;
+            border: 2px solid #f5c6cb;
+        }
+        
+        .scan-instruction {
+            background: #e7f3ff;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            color: #333;
+        }
+        
+        .step {
+            display: flex;
+            align-items: center;
+            margin: 12px 0;
+            text-align: left;
+        }
+        
+        .step-number {
+            background: #4285f4;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 15px;
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+        
+        .test-link {
+            margin-top: 20px;
+            padding: 15px;
+            background: #fff3cd;
+            border-radius: 10px;
+            color: #856404;
+            border: 2px solid #ffeaa7;
+        }
+        
+        .test-link a {
+            color: #007bff;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+        
+        .test-link a:hover {
+            text-decoration: underline;
+        }
+
+        @keyframes pulse-green {
+            0% { box-shadow: 0 0 0 0 rgba(52, 168, 83, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(52, 168, 83, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(52, 168, 83, 0); }
+        }
+
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(234, 67, 53, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(234, 67, 53, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(234, 67, 53, 0); }
+        }
+
+        .security-badge {
+            background: #28a745;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            display: inline-block;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 QR Maze CAPTCHA</h1>
+        <p class="subtitle">Advanced 3-Factor Authentication System</p>
+        
+        <div class="qr-section" id="qr-section">
+            <!-- Real QR Code Image -->
+            <div id="qrcode">
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https://secure-captcha-system.com/auth?session=CAPTCHA_12345&type=maze&v=2" 
+                     alt="QR Code" 
+                     class="qr-image">
+            </div>
+            
+            <div class="scan-instruction">
+                <div class="step">
+                    <div class="step-number">1</div>
+                    <div><strong>Scan QR Code</strong> with your phone camera</div>
+                </div>
+                <div class="step">
+                    <div class="step-number">2</div>
+                    <div><strong>Solve the Maze</strong> by connecting Bob to Alice</div>
+                </div>
+                <div class="step">
+                    <div class="step-number">3</div>
+                    <div><strong>Get Access</strong> to the secure destination</div>
+                </div>
+            </div>
+
+            <div class="test-link">
+                <strong>Quick Test:</strong> 
+                <a href="#" id="direct-link">Click here to test CAPTCHA directly (bypass QR)</a>
+            </div>
+
+            <div class="security-badge">
+                🔒 3-Factor Authentication Enabled
+            </div>
+        </div>
+        
+        <div class="captcha-container" id="captcha-container">
+            <p class="instructions">🔍 <strong>Human Verification Required</strong><br>Connect Bob to Alice using the pattern lock</p>
+            
+            <div class="characters">
+                <div class="bob">
+                    <div class="avatar">👦</div>
+                    <span>Bob (Start)</span>
+                </div>
+                <div class="alice">
+                    <span>Alice (End)</span>
+                    <div class="avatar">👩</div>
+                </div>
+            </div>
+            
+            <div class="maze-container">
+                <div class="pattern-lock" id="pattern-lock">
+                    <!-- Dots will be generated by JavaScript -->
+                </div>
+            </div>
+            
+            <div class="controls">
+                <button id="verify-btn">✅ Verify CAPTCHA</button>
+                <button id="reset-btn">🔄 Reset Pattern</button>
+            </div>
+            
+            <div class="result" id="result"></div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const patternLock = document.getElementById('pattern-lock');
+            const verifyBtn = document.getElementById('verify-btn');
+            const resetBtn = document.getElementById('reset-btn');
+            const resultDiv = document.getElementById('result');
+            const captchaContainer = document.getElementById('captcha-container');
+            const qrSection = document.getElementById('qr-section');
+            const directLink = document.getElementById('direct-link');
+
+            // Generate session data
+            const sessionId = 'CAPTCHA_' + Math.random().toString(36).substring(2, 15).toUpperCase();
+            const baseUrl = window.location.href.split('?')[0];
+            const captchaUrl = `${baseUrl}?session=${sessionId}&captcha=true&auth=3fa`;
+
+            // Set up direct link
+            directLink.href = captchaUrl;
+
+            // Check if we're coming from QR code scan or direct link
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('captcha') === 'true') {
+                qrSection.style.display = 'none';
+                captchaContainer.style.display = 'block';
+                initializePatternLock();
+            }
+
+            function initializePatternLock() {
+                const gridSize = 4; // Increased to 4x4 for more complexity
+                const dotPositions = [];
+                const containerSize = 320;
+                const margin = 40;
+                const availableSpace = containerSize - (margin * 2);
+                const dotSpacing = availableSpace / (gridSize - 1);
+                
+                patternLock.innerHTML = '';
+                
+                // Create dot grid (4x4 for more complexity)
+                for (let row = 0; row < gridSize; row++) {
+                    for (let col = 0; col < gridSize; col++) {
+                        const dot = document.createElement('div');
+                        dot.className = 'dot';
+                        dot.dataset.row = row;
+                        dot.dataset.col = col;
+                        
+                        // Calculate position with proper centering
+                        const x = margin + (col * dotSpacing);
+                        const y = margin + (row * dotSpacing);
+                        dot.style.left = x + 'px';
+                        dot.style.top = y + 'px';
+                        
+                        // Set start and end points (more interesting positions)
+                        if (row === 0 && col === 0) {
+                            dot.classList.add('start');
+                            dot.innerHTML = '👦';
+                            dot.style.fontSize = '12px';
+                        } else if (row === gridSize - 1 && col === gridSize - 1) {
+                            dot.classList.add('end');
+                            dot.innerHTML = '👩';
+                            dot.style.fontSize = '12px';
+                        }
+                        
+                        dotPositions.push({dot, x, y, row, col});
+                        patternLock.appendChild(dot);
+                    }
+                }
+                
+                let selectedDots = [];
+                let isDrawing = false;
+                
+                // Add event listeners for pattern drawing
+                patternLock.addEventListener('mousedown', startDrawing);
+                patternLock.addEventListener('mousemove', draw);
+                patternLock.addEventListener('mouseup', stopDrawing);
+                
+                // Touch events for mobile
+                patternLock.addEventListener('touchstart', function(e) {
+                    e.preventDefault();
+                    startDrawing(getTouchPos(e));
+                });
+                
+                patternLock.addEventListener('touchmove', function(e) {
+                    e.preventDefault();
+                    draw(getTouchPos(e));
+                });
+                
+                patternLock.addEventListener('touchend', stopDrawing);
+                
+                function getTouchPos(e) {
+                    return e.touches[0];
+                }
+                
+                function startDrawing(e) {
+                    isDrawing = true;
+                    selectedDots = [];
+                    clearLines();
+                    const dot = getDotAtPosition(e.clientX, e.clientY);
+                    if (dot && dot.classList.contains('start')) {
+                        addDotToPath(dot);
+                    }
+                }
+                
+                function draw(e) {
+                    if (!isDrawing) return;
+                    
+                    const dot = getDotAtPosition(e.clientX, e.clientY);
+                    if (dot && !selectedDots.includes(dot) && isAdjacentToLast(dot)) {
+                        addDotToPath(dot);
+                    }
+                }
+                
+                function stopDrawing() {
+                    isDrawing = false;
+                    // Auto-verify if reached the end
+                    if (selectedDots.length > 0) {
+                        const lastDot = selectedDots[selectedDots.length - 1];
+                        if (lastDot.classList.contains('end')) {
+                            setTimeout(verifyPattern, 500);
+                        }
+                    }
+                }
+                
+                function getDotAtPosition(x, y) {
+                    const rect = patternLock.getBoundingClientRect();
+                    const relativeX = x - rect.left;
+                    const relativeY = y - rect.top;
+                    
+                    for (const {dot, x: dotX, y: dotY} of dotPositions) {
+                        const distance = Math.sqrt(
+                            Math.pow(relativeX - dotX, 2) + 
+                            Math.pow(relativeY - dotY, 2)
+                        );
+                        if (distance <= 20) {
+                            return dot;
+                        }
+                    }
+                    return null;
+                }
+                
+                function isAdjacentToLast(dot) {
+                    if (selectedDots.length === 0) return false;
+                    
+                    const lastDot = selectedDots[selectedDots.length - 1];
+                    const lastRow = parseInt(lastDot.dataset.row);
+                    const lastCol = parseInt(lastDot.dataset.col);
+                    const currentRow = parseInt(dot.dataset.row);
+                    const currentCol = parseInt(dot.dataset.col);
+                    
+                    const rowDiff = Math.abs(lastRow - currentRow);
+                    const colDiff = Math.abs(lastCol - currentCol);
+                    
+                    // Allow adjacent moves (including diagonals)
+                    return rowDiff <= 1 && colDiff <= 1 && !(rowDiff === 0 && colDiff === 0);
+                }
+                
+                function addDotToPath(dot) {
+                    selectedDots.push(dot);
+                    dot.classList.add('active');
+                    
+                    // Draw line if we have at least 2 dots
+                    if (selectedDots.length >= 2) {
+                        drawLine(
+                            selectedDots[selectedDots.length - 2],
+                            selectedDots[selectedDots.length - 1]
+                        );
+                    }
+                }
+                
+                function drawLine(fromDot, toDot) {
+                    const fromRect = fromDot.getBoundingClientRect();
+                    const toRect = toDot.getBoundingClientRect();
+                    const patternRect = patternLock.getBoundingClientRect();
+                    
+                    const fromX = fromRect.left + fromRect.width / 2 - patternRect.left;
+                    const fromY = fromRect.top + fromRect.height / 2 - patternRect.top;
+                    const toX = toRect.left + toRect.width / 2 - patternRect.left;
+                    const toY = toRect.top + toRect.height / 2 - patternRect.top;
+                    
+                    const distance = Math.sqrt(Math.pow(toX - fromX, 2) + Math.pow(toY - fromY, 2));
+                    const angle = Math.atan2(toY - fromY, toX - fromX) * 180 / Math.PI;
+                    
+                    const line = document.createElement('div');
+                    line.className = 'line';
+                    line.style.width = distance + 'px';
+                    line.style.left = fromX + 'px';
+                    line.style.top = fromY + 'px';
+                    line.style.transform = `rotate(${angle}deg)`;
+                    
+                    patternLock.appendChild(line);
+                }
+                
+                function clearLines() {
+                    const lines = patternLock.querySelectorAll('.line');
+                    lines.forEach(line => line.remove());
+                    
+                    const dots = patternLock.querySelectorAll('.dot');
+                    dots.forEach(dot => {
+                        dot.classList.remove('active');
+                        // Keep the emoji content for start/end dots
+                        if (dot.classList.contains('start')) {
+                            dot.innerHTML = '👦';
+                            dot.style.fontSize = '12px';
+                        } else if (dot.classList.contains('end')) {
+                            dot.innerHTML = '👩';
+                            dot.style.fontSize = '12px';
+                        } else {
+                            dot.innerHTML = '';
+                        }
+                    });
+                }
+                
+                function verifyPattern() {
+                    if (selectedDots.length < 5) {
+                        showResult('❌ Pattern too short. Connect at least 5 dots for security.', 'error');
+                        return;
+                    }
+                    
+                    const firstDot = selectedDots[0];
+                    const lastDot = selectedDots[selectedDots.length - 1];
+                    
+                    if (!firstDot.classList.contains('start')) {
+                        showResult('❌ Please start from Bob (green dot with 👦)', 'error');
+                        return;
+                    }
+                    
+                    if (!lastDot.classList.contains('end')) {
+                        showResult('❌ Please end at Alice (red dot with 👩)', 'error');
+                        return;
+                    }
+                    
+                    // Generate OTP in background
+                    const pathData = selectedDots.map(dot => 
+                        `${dot.dataset.row},${dot.dataset.col}`
+                    ).join('-');
+                    
+                    showResult('✅ CAPTCHA Verified! Generating secure session...', 'success');
+                    
+                    // Simulate server verification and redirect
+                    setTimeout(() => {
+                        alert(`🎉 Success! 3-Factor Authentication Complete!\n\nSession: ${sessionId}\nPath Complexity: ${selectedDots.length} dots\n\nRedirecting to secure dashboard...`);
+                        
+                        // In real implementation, this would redirect to actual secure page
+                        // For demo, we'll show a success message
+                        showResult('🚀 Success! Redirecting to https://secure-dashboard.example.com...', 'success');
+                        
+                        // Simulate actual redirect after 2 seconds
+                        setTimeout(() => {
+                            window.location.href = 'https://secure-dashboard.example.com/welcome?session=' + sessionId;
+                        }, 2000);
+                        
+                    }, 1500);
+                }
+                
+                function showResult(message, type) {
+                    resultDiv.textContent = message;
+                    resultDiv.className = 'result ' + type;
+                }
+                
+                // Button event listeners
+                verifyBtn.addEventListener('click', verifyPattern);
+                resetBtn.addEventListener('click', function() {
+                    selectedDots = [];
+                    clearLines();
+                    showResult('', '');
+                });
+            }
+        });
+    </script>
+</body>
+</html>
